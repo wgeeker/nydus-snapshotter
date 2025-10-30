@@ -191,12 +191,28 @@ func WaitUntilSocketExisted(sock string, pid int) error {
 			}
 			// Stop retry if nydus daemon process is already in Zombie state.
 			if zombie {
-				log.L.Errorf("Process %d has been a zombie", pid)
+				log.L.Errorf("Process %d has been a zombie, reap it immediately", pid)
+				if err := reapZombieProcess(pid); err != nil {
+					log.L.Errorf("reap zombie process: %d, %v", pid, err)
+				}
 				return true
 			}
 			return false
 		}),
 	)
+}
+
+func reapZombieProcess(pid int) error {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return errors.Wrapf(err, "find zombie process %d failed", pid)
+	}
+
+	if _, err := p.Wait(); err != nil {
+		return errors.Wrapf(err, "reap zombie process %d failed", pid)
+	}
+
+	return nil
 }
 
 func NewNydusClient(sock string) (NydusdClient, error) {
